@@ -252,3 +252,16 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     console.error("[PhishGuard] Listener error:", error.message);
   }
 });
+
+/**
+ * Listen for messages from the popup to trigger analysis.
+ * This centralizes all API calls through background.js.
+ */
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.type === "analyzeUrl" && message.url) {
+    analyzeUrl(message.url, message.tabId);
+    sendResponse({ status: "analyzing" });
+  }
+  return true; // Keep channel open for async response
+});
+

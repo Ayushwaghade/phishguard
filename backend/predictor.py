@@ -3,10 +3,13 @@ PhishGuard AI — ML Predictor
 Loads pre-trained XGBoost model and runs phishing predictions.
 """
 
+import logging
 import os
 import joblib
 import pandas as pd
 import numpy as np
+
+logger = logging.getLogger("phishguard")
 
 
 class PhishingPredictor:
@@ -34,11 +37,11 @@ class PhishingPredictor:
             self.model = joblib.load(model_path)
             self.feature_names = joblib.load(features_path)
             self.model_loaded = True
-            print(f"[PhishGuard] [OK] Model loaded successfully from {model_path}")
-            print(f"[PhishGuard] [OK] Feature names loaded: {len(self.feature_names)} features")
+            logger.info("Model loaded successfully from %s", model_path)
+            logger.info("Feature names loaded: %d features", len(self.feature_names))
         except Exception as e:
-            print(f"[PhishGuard] [WARN] Model loading failed: {e}")
-            print("[PhishGuard] [WARN] Predictor will use heuristic fallback mode")
+            logger.warning("Model loading failed: %s", e)
+            logger.warning("Predictor will use heuristic fallback mode")
 
     def predict(self, features: dict) -> dict:
         """
@@ -86,7 +89,7 @@ class PhishingPredictor:
             }
 
         except Exception as e:
-            print(f"[PhishGuard] [WARN] Prediction error: {e}")
+            logger.warning("Prediction error: %s", e)
             return self._heuristic_predict(features)
 
     def _heuristic_predict(self, features: dict) -> dict:

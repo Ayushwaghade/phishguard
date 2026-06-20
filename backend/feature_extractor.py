@@ -3,9 +3,14 @@ PhishGuard AI — Feature Extractor
 Extracts 55 URL-based features for phishing detection.
 """
 
+import logging
 import re
 import math
 from urllib.parse import urlparse, parse_qs
+
+import tldextract
+
+logger = logging.getLogger("phishguard")
 
 
 # Known URL shortening services
@@ -91,27 +96,21 @@ def _consonant_ratio(domain: str) -> float:
 
 
 def _get_tld(hostname: str) -> str:
-    """Extract TLD from hostname."""
-    parts = hostname.rsplit(".", 1)
-    if len(parts) >= 2:
-        return "." + parts[-1]
-    return ""
+    """Extract TLD from hostname using tldextract for multi-part TLD support."""
+    ext = tldextract.extract(hostname)
+    return "." + ext.suffix if ext.suffix else ""
 
 
 def _get_subdomain(hostname: str) -> str:
-    """Extract subdomain from hostname (everything before the registered domain)."""
-    parts = hostname.split(".")
-    if len(parts) > 2:
-        return ".".join(parts[:-2])
-    return ""
+    """Extract subdomain from hostname using tldextract."""
+    ext = tldextract.extract(hostname)
+    return ext.subdomain
 
 
 def _get_domain_name(hostname: str) -> str:
-    """Extract the registered domain name (without TLD)."""
-    parts = hostname.split(".")
-    if len(parts) >= 2:
-        return parts[-2]
-    return hostname
+    """Extract the registered domain name (without TLD) using tldextract."""
+    ext = tldextract.extract(hostname)
+    return ext.domain if ext.domain else hostname
 
 
 def extract_features(url: str) -> dict:
@@ -265,6 +264,17 @@ def extract_features(url: str) -> dict:
     # --- Suspicious TLD ---
     tld = _get_tld(hostname)
     features["suspecious_tld"] = 1 if tld.lower() in SUSPICIOUS_TLDS else 0
+
+    # ─── Feature count validation ────────────────────────────
+    expected = set(_get_feature_names())
+    actual = set(features.keys())
+    if expected != actual:
+        missing = expected - actual
+        extra = actual - expected
+        if missing:
+            logger.warning("Missing features: %s", missing)
+        if extra:
+            logger.warning("Extra features not in model: %s", extra)
 
     return features
 

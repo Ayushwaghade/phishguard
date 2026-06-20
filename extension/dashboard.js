@@ -240,7 +240,7 @@
         e.safe_browsing_flagged ? "Yes" : "No",
         '"' + (e.reasons || []).join("; ").replace(/"/g, '""') + '"',
         '"' + (e.recommendation || "").replace(/"/g, '""') + '"',
-        formatTimestamp(e.timestamp)
+        '"' + formatTimestamp(e.timestamp).replace(/"/g, '""') + '"'
       ];
       rows.push(row.join(","));
     }

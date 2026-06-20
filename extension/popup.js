@@ -182,39 +182,18 @@
 
   function triggerAnalysis(url, tabId) {
     try {
-      fetch("http://localhost:8000/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url }),
-      })
-        .then(function (response) {
-          if (!response.ok) throw new Error("Backend returned " + response.status);
-          return response.json();
-        })
-        .then(function (result) {
-          // Store & render immediately
-          chrome.storage.local.set({
-            lastResult: {
-              url: result.url,
-              prediction: result.prediction,
-              confidence: result.confidence,
-              risk_score: result.risk_score,
-              risk_level: result.risk_level,
-              reasons: result.reasons,
-              similar_to: result.similar_to,
-              safe_browsing_flagged: result.safe_browsing_flagged,
-              recommendation: result.recommendation,
-              tabId: tabId,
-              timestamp: Date.now(),
-            },
-          });
-          renderResult(result);
-        })
-        .catch(function () {
-          showError("Backend unreachable", "Make sure the PhishGuard backend is running on localhost:8000");
-        });
+      // Delegate to background.js — centralizes API URL and avoids duplicate calls
+      chrome.runtime.sendMessage(
+        { type: "analyzeUrl", url: url, tabId: tabId },
+        function (response) {
+          if (chrome.runtime.lastError) {
+            showError("Extension error", "Could not communicate with background service");
+          }
+          // Result will arrive via storage polling below
+        }
+      );
     } catch (err) {
-      showError("Connection error", "Could not reach the analysis server");
+      showError("Connection error", "Could not reach the analysis service");
     }
   }
 

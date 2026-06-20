@@ -3,9 +3,12 @@ PhishGuard AI — Google Safe Browsing API Checker
 Checks URLs against Google Safe Browsing threat lists.
 """
 
+import logging
 import os
 import requests
 from dotenv import load_dotenv
+
+logger = logging.getLogger("phishguard")
 
 # Load environment variables from .env file (explicit path)
 _env_path = os.path.join(os.path.dirname(__file__), ".env")
@@ -71,8 +74,8 @@ def check_safe_browsing(url: str) -> dict:
                 result["is_flagged"] = True
                 result["threat_type"] = matches[0].get("threatType", "UNKNOWN")
 
-    except Exception:
-        # Never crash — silently return safe defaults
-        pass
+    except Exception as e:
+        # Never crash — log and return safe defaults
+        logger.warning("Safe Browsing API error: %s", e)
 
     return result

@@ -3,17 +3,30 @@ PhishGuard AI — FastAPI Backend
 Main application entry point with /analyze and /health endpoints.
 """
 
+import logging
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, field_validator
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from feature_extractor import extract_features
 from similarity import check_similarity
 from safe_browsing import check_safe_browsing
 from predictor import PhishingPredictor
+
+
+# ─── Logging Setup ────────────────────────────────────────────
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("phishguard")
 
 
 # ─── Trusted Domain Whitelist ─────────────────────────────────
@@ -40,7 +53,8 @@ TRUSTED_DOMAINS = [
     "dropbox.com",
     "notion.so",
     "figma.com",
-    "vercel.app", "netlify.app", "herokuapp.com",
+    # NOTE: vercel.app, netlify.app, herokuapp.com removed — free hosting
+    # platforms where anyone can deploy phishing pages.
     "sbi.co.in", "onlinesbi.sbi",
     "hdfcbank.com", "icicibank.com",
 ]
@@ -64,12 +78,12 @@ def _is_trusted_domain(url: str) -> bool:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle for the FastAPI app."""
-    print("=" * 50)
-    print("  PhishGuard AI - Backend Server")
-    print(f"   Model loaded: {predictor.model_loaded}")
-    print("   Endpoints: POST /analyze, GET /health")
-    print("   Server is ready!")
-    print("=" * 50)
+    logger.info("=" * 50)
+    logger.info("  PhishGuard AI - Backend Server")
+    logger.info("  Model loaded: %s", predictor.model_loaded)
+    logger.info("  Endpoints: POST /analyze, GET /health")
+    logger.info("  Server is ready!")
+    logger.info("=" * 50)
     yield
 
 
@@ -88,6 +102,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Rate limiting — 30 requests per minute per IP
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 # ─── Load Model at Startup ───────────────────────────────────
@@ -138,7 +157,8 @@ def _get_risk_level(score: int) -> tuple:
 # ─── Endpoints ────────────────────────────────────────────────
 
 @app.post("/analyze", response_model=AnalyzeResponse)
-async def analyze_url(request: AnalyzeRequest):
+@limiter.limit("30/minute")
+async def analyze_url(request: Request, body: AnalyzeRequest):
     """
     Analyze a URL for phishing indicators.
 
@@ -151,7 +171,7 @@ async def analyze_url(request: AnalyzeRequest):
     6. Build reasons list
     7. Return structured response
     """
-    url = request.url
+    url = body.url
 
     # Step 0: Trusted domain fast-path (eliminates false positives)
     if _is_trusted_domain(url):
@@ -170,7 +190,8 @@ async def analyze_url(request: AnalyzeRequest):
     # Step 1: Extract features
     try:
         features = extract_features(url)
-    except Exception:
+    except Exception as e:
+        logger.warning("Feature extraction failed for %s: %s", url, e)
         features = {}
 
     # Step 2: ML model prediction
@@ -207,8 +228,8 @@ async def analyze_url(request: AnalyzeRequest):
     safe_browsing_result = {"is_flagged": False, "threat_type": None}
     try:
         safe_browsing_result = check_safe_browsing(url)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Safe Browsing check failed for %s: %s", url, e)
 
     # Step 7: If Safe Browsing flags it → add 20 more points
     if safe_browsing_result["is_flagged"]:
