@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard AI — Scan History</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="icon" href="icons/icon48.png">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="dash-header">
+    <div class="dash-header-inner">
+      <div class="dash-header-left">
+        <img src="icons/icon48.png" alt="PhishGuard" class="dash-logo">
+        <div>
+          <h1 class="dash-title">PhishGuard AI</h1>
+          <span class="dash-subtitle">Scan History Dashboard</span>
+        </div>
+      </div>
+      <div class="dash-header-actions">
+        <button class="btn btn-outline" id="exportCsvBtn" title="Download CSV">
+          <span class="btn-icon">&#11015;</span> Export CSV
+        </button>
+        <button class="btn btn-outline btn-danger" id="clearHistoryBtn" title="Clear all scan history">
+          <span class="btn-icon">&#128465;</span> Clear History
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="dash-main">
+
+    <!-- Stats Cards -->
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card stat-total">
+        <div class="stat-number" id="statTotal">0</div>
+        <div class="stat-label">Total Scans</div>
+        <div class="stat-icon">&#128202;</div>
+      </div>
+      <div class="stat-card stat-safe">
+        <div class="stat-number" id="statSafe">0</div>
+        <div class="stat-label">Safe</div>
+        <div class="stat-icon">&#10003;</div>
+      </div>
+      <div class="stat-card stat-suspicious">
+        <div class="stat-number" id="statSuspicious">0</div>
+        <div class="stat-label">Suspicious</div>
+        <div class="stat-icon">!</div>
+      </div>
+      <div class="stat-card stat-dangerous">
+        <div class="stat-number" id="statDangerous">0</div>
+        <div class="stat-label">Dangerous</div>
+        <div class="stat-icon">&#10006;</div>
+      </div>
+    </section>
+
+    <!-- Filters Bar -->
+    <section class="filters-bar">
+      <div class="search-box">
+        <span class="search-icon">&#128269;</span>
+        <input type="text" id="searchInput" placeholder="Search URLs..." autocomplete="off">
+      </div>
+      <div class="filter-group">
+        <select id="riskFilter" class="filter-select">
+          <option value="all">All Levels</option>
+          <option value="safe">Safe</option>
+          <option value="suspicious">Suspicious</option>
+          <option value="dangerous">Dangerous</option>
+        </select>
+      </div>
+      <div class="results-count" id="resultsCount">0 results</div>
+    </section>
+
+    <!-- History Table -->
+    <section class="table-container">
+      <table class="history-table" id="historyTable">
+        <thead>
+          <tr>
+            <th class="th-status">Status</th>
+            <th class="th-url">URL</th>
+            <th class="th-score">Score</th>
+            <th class="th-level">Level</th>
+            <th class="th-time">Time</th>
+            <th class="th-expand"></th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <!-- Rows injected by JS -->
+        </tbody>
+      </table>
+
+      <!-- Empty State -->
+      <div class="empty-state hidden" id="emptyState">
+        <div class="empty-icon">&#128737;</div>
+        <h3>No scan history yet</h3>
+        <p>Browse the web with PhishGuard AI active to start building your scan history.</p>
+      </div>
+    </section>
+
+    <!-- Pagination -->
+    <section class="pagination" id="pagination">
+      <button class="btn btn-sm" id="prevBtn" disabled>&laquo; Previous</button>
+      <span class="page-info" id="pageInfo">Page 1 of 1</span>
+      <button class="btn btn-sm" id="nextBtn" disabled>Next &raquo;</button>
+    </section>
+
+  </main>
+
+  <!-- Clear History Confirmation Modal -->
+  <div class="modal-overlay hidden" id="clearModal">
+    <div class="modal-box">
+      <div class="modal-icon">&#9888;</div>
+      <h3>Clear Scan History</h3>
+      <p>This will permanently delete all <strong id="modalCount">0</strong> scan records. This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="cancelClearBtn">Cancel</button>
+        <button class="btn btn-danger-solid" id="confirmClearBtn">Delete All</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>

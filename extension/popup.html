@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhishGuard AI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="popup-container">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <img src="icons/icon48.png" alt="PhishGuard" class="header-icon">
+        <div class="header-text">
+          <h1>PhishGuard AI</h1>
+          <span class="header-subtitle">Phishing Detection</span>
+        </div>
+      </div>
+      <div class="header-badge" id="headerBadge">--</div>
+    </header>
+
+    <!-- Content Area -->
+    <main class="content" id="contentArea">
+
+      <!-- Loading State -->
+      <div class="state-loading" id="stateLoading">
+        <div class="spinner"></div>
+        <p class="loading-text">Analyzing current page...</p>
+        <p class="loading-subtext">Running AI detection pipeline</p>
+      </div>
+
+      <!-- Error State -->
+      <div class="state-error hidden" id="stateError">
+        <div class="error-icon">!</div>
+        <p class="error-title" id="errorTitle">Could not analyze this page</p>
+        <p class="error-subtext" id="errorSubtext">Make sure the PhishGuard backend is running</p>
+      </div>
+
+      <!-- Result State -->
+      <div class="state-result hidden" id="stateResult">
+
+        <!-- Status Badge -->
+        <div class="status-section" id="statusSection">
+          <div class="status-icon" id="statusIcon"></div>
+          <div class="status-info">
+            <span class="status-label" id="statusLabel">SAFE</span>
+            <span class="status-prediction" id="statusPrediction">legitimate</span>
+          </div>
+          <div class="confidence-badge" id="confidenceBadge">95%</div>
+        </div>
+
+        <!-- Risk Score Bar -->
+        <div class="risk-section">
+          <div class="risk-header">
+            <span class="risk-label">Risk Score</span>
+            <span class="risk-value" id="riskValue">0</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- URL Display -->
+        <div class="url-section">
+          <span class="url-label">Current URL</span>
+          <span class="url-value" id="urlValue">—</span>
+        </div>
+
+        <!-- Reasons Section -->
+        <div class="reasons-section hidden" id="reasonsSection">
+          <span class="section-title">Why is this flagged?</span>
+          <ul class="reasons-list" id="reasonsList"></ul>
+        </div>
+
+        <!-- Similar To Section -->
+        <div class="similar-section hidden" id="similarSection">
+          <div class="similar-card">
+            <span class="similar-label">Impersonates</span>
+            <span class="similar-value" id="similarValue">—</span>
+          </div>
+        </div>
+
+        <!-- Safe Browsing Section -->
+        <div class="safebrowsing-section" id="safeBrowsingSection">
+          <div class="sb-icon" id="sbIcon"></div>
+          <span class="sb-label">Google Safe Browsing:</span>
+          <span class="sb-status" id="sbStatus">CLEAN</span>
+        </div>
+
+        <!-- Recommendation -->
+        <div class="recommendation-section" id="recommendationSection">
+          <p class="recommendation-text" id="recommendationText">—</p>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <button class="history-btn" id="viewHistory">View Scan History</button>
+      <span>PhishGuard AI v1.0</span>
+    </footer>
+
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
