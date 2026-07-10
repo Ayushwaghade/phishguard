@@ -1,11 +1,12 @@
 """
 PhishGuard AI — Google Safe Browsing API Checker
 Checks URLs against Google Safe Browsing threat lists.
+Uses async httpx to avoid blocking the FastAPI event loop.
 """
 
 import logging
 import os
-import requests
+import httpx
 from dotenv import load_dotenv
 
 logger = logging.getLogger("phishguard")
@@ -25,9 +26,11 @@ THREAT_TYPES = [
 ]
 
 
-def check_safe_browsing(url: str) -> dict:
+async def check_safe_browsing(url: str) -> dict:
     """
     Check a URL against Google Safe Browsing API v4.
+
+    Uses async httpx to avoid blocking the event loop.
 
     Returns:
         {
@@ -60,12 +63,13 @@ def check_safe_browsing(url: str) -> dict:
             },
         }
 
-        response = requests.post(
-            SAFE_BROWSING_URL,
-            params={"key": api_key},
-            json=payload,
-            timeout=5,
-        )
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                SAFE_BROWSING_URL,
+                params={"key": api_key},
+                json=payload,
+                timeout=5,
+            )
 
         if response.status_code == 200:
             data = response.json()

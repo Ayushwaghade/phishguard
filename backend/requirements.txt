@@ -11,4 +11,7 @@ python-dotenv>=1.0.0
 slowapi>=0.1.8
 tldextract>=5.0.0
 pytest>=7.0.0
-httpx2>=0.1.0
+httpx>=0.24.0
+pymongo>=4.0.0
+motor>=3.0.0
+

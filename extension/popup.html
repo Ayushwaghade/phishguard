@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PhishGuard AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,28 +15,63 @@
     <!-- Header -->
     <header class="header">
       <div class="header-left">
-        <img src="icons/icon48.png" alt="PhishGuard" class="header-icon">
+        <div class="header-logo-wrap">
+          <img src="icons/icon48.png" alt="PhishGuard" class="header-icon">
+          <div class="header-logo-glow"></div>
+        </div>
         <div class="header-text">
-          <h1>PhishGuard AI</h1>
-          <span class="header-subtitle">Phishing Detection</span>
+          <h1>PhishGuard <span class="header-ai-badge">AI</span></h1>
+          <span class="header-subtitle">Real-Time Phishing Shield</span>
         </div>
       </div>
       <div class="header-badge" id="headerBadge">--</div>
     </header>
+
+    <!-- Protection Mode Selector -->
+    <div class="mode-selector-container">
+      <span class="mode-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Protection
+      </span>
+      <div class="mode-pills">
+        <button class="mode-pill" data-mode="relaxed" title="Relaxed: scans only known/suspicious sites (75% threshold)">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          Relaxed
+        </button>
+        <button class="mode-pill" data-mode="standard" title="Standard: balanced scanning & warning banners (50% threshold)">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Standard
+        </button>
+        <button class="mode-pill" data-mode="paranoid" title="Paranoid: high sensitivity & page blocking (30% threshold)">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          Paranoid
+        </button>
+      </div>
+    </div>
 
     <!-- Content Area -->
     <main class="content" id="contentArea">
 
       <!-- Loading State -->
       <div class="state-loading" id="stateLoading">
-        <div class="spinner"></div>
-        <p class="loading-text">Analyzing current page...</p>
-        <p class="loading-subtext">Running AI detection pipeline</p>
+        <div class="loading-orb">
+          <div class="spinner"></div>
+          <div class="spinner-glow"></div>
+        </div>
+        <p class="loading-text">Analyzing page&hellip;</p>
+        <p class="loading-subtext">Running 6-layer AI detection pipeline</p>
+        <div class="loading-dots">
+          <span></span><span></span><span></span>
+        </div>
       </div>
 
       <!-- Error State -->
       <div class="state-error hidden" id="stateError">
-        <div class="error-icon">!</div>
+        <div class="error-icon-wrap">
+          <div class="error-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          </div>
+        </div>
         <p class="error-title" id="errorTitle">Could not analyze this page</p>
         <p class="error-subtext" id="errorSubtext">Make sure the PhishGuard backend is running</p>
       </div>
@@ -43,7 +81,10 @@
 
         <!-- Status Badge -->
         <div class="status-section" id="statusSection">
-          <div class="status-icon" id="statusIcon"></div>
+          <div class="status-icon-wrap">
+            <div class="status-icon" id="statusIcon"></div>
+            <div class="status-icon-ring"></div>
+          </div>
           <div class="status-info">
             <span class="status-label" id="statusLabel">SAFE</span>
             <span class="status-prediction" id="statusPrediction">legitimate</span>
@@ -54,30 +95,48 @@
         <!-- Risk Score Bar -->
         <div class="risk-section">
           <div class="risk-header">
-            <span class="risk-label">Risk Score</span>
+            <span class="risk-label">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Risk Score
+            </span>
             <span class="risk-value" id="riskValue">0</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+            <div class="progress-glow" id="progressGlow"></div>
+          </div>
+          <div class="risk-scale">
+            <span>0</span>
+            <span>50</span>
+            <span>100</span>
           </div>
         </div>
 
         <!-- URL Display -->
         <div class="url-section">
-          <span class="url-label">Current URL</span>
+          <span class="url-label">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Current URL
+          </span>
           <span class="url-value" id="urlValue">—</span>
         </div>
 
         <!-- Reasons Section -->
         <div class="reasons-section hidden" id="reasonsSection">
-          <span class="section-title">Why is this flagged?</span>
+          <span class="section-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Why is this flagged?
+          </span>
           <ul class="reasons-list" id="reasonsList"></ul>
         </div>
 
         <!-- Similar To Section -->
         <div class="similar-section hidden" id="similarSection">
           <div class="similar-card">
-            <span class="similar-label">Impersonates</span>
+            <div class="similar-left">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              <span class="similar-label">Impersonates</span>
+            </div>
             <span class="similar-value" id="similarValue">—</span>
           </div>
         </div>
@@ -85,7 +144,7 @@
         <!-- Safe Browsing Section -->
         <div class="safebrowsing-section" id="safeBrowsingSection">
           <div class="sb-icon" id="sbIcon"></div>
-          <span class="sb-label">Google Safe Browsing:</span>
+          <span class="sb-label">Google Safe Browsing</span>
           <span class="sb-status" id="sbStatus">CLEAN</span>
         </div>
 
@@ -94,12 +153,96 @@
           <p class="recommendation-text" id="recommendationText">—</p>
         </div>
 
+        <!-- Collapsible Inspector Panel -->
+        <div class="inspector-section">
+          <button class="inspector-toggle-btn" id="inspectorToggleBtn">
+            <span class="inspector-toggle-left">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              Tech Diagnostics
+            </span>
+            <span class="arrow" id="inspectorArrow">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </button>
+          <div class="inspector-content hidden" id="inspectorContent">
+            <div class="inspector-grid">
+              <div class="inspector-item">
+                <span class="inspect-label">ML Prediction</span>
+                <span class="inspect-val" id="inspectMLDecision">—</span>
+              </div>
+              <div class="inspector-item">
+                <span class="inspect-label">ML Confidence</span>
+                <span class="inspect-val" id="inspectMLConfidence">—</span>
+              </div>
+              <div class="inspector-item">
+                <span class="inspect-label">SSL Issuer</span>
+                <span class="inspect-val text-scroll" id="inspectSSLIssuer">—</span>
+              </div>
+              <div class="inspector-item">
+                <span class="inspect-label">SSL Expiry</span>
+                <span class="inspect-val" id="inspectSSLExpiry">—</span>
+              </div>
+              <div class="inspector-item">
+                <span class="inspect-label">Safe Browsing</span>
+                <span class="inspect-val" id="inspectSBStatus">—</span>
+              </div>
+              <div class="inspector-item">
+                <span class="inspect-label">Brand Imitation</span>
+                <span class="inspect-val" id="inspectSimilarity">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feedback Widget -->
+        <div class="feedback-section" id="feedbackSection">
+          <div class="feedback-phase-1" id="fbPhase1">
+            <span class="feedback-question">Was this result accurate?</span>
+            <div class="feedback-buttons">
+              <button class="fb-btn correct-btn" id="fbCorrectBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Correct
+              </button>
+              <button class="fb-btn wrong-btn" id="fbWrongBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Incorrect
+              </button>
+            </div>
+          </div>
+          <div class="feedback-phase-2 hidden" id="fbPhase2">
+            <span class="feedback-question">What's the correct classification?</span>
+            <div class="feedback-buttons">
+              <button class="fb-btn safe-btn" id="fbSafeBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                It's Safe
+              </button>
+              <button class="fb-btn phishing-btn" id="fbPhishingBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                It's Phishing
+              </button>
+            </div>
+          </div>
+          <div class="feedback-thanks hidden" id="fbThanks">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Thanks! Your feedback improves our AI.</span>
+          </div>
+        </div>
+
       </div>
     </main>
 
     <footer class="footer">
-      <button class="history-btn" id="viewHistory">View Scan History</button>
-      <span>PhishGuard AI v1.0</span>
+      <div class="footer-buttons">
+        <button class="rescan-btn" id="rescanBtn" title="Force a fresh scan of the current page">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Re-Scan
+        </button>
+        <button class="history-btn" id="viewHistory">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Scan History
+        </button>
+      </div>
+      <span class="footer-version">PhishGuard AI v1.0</span>
     </footer>
 
   </div>

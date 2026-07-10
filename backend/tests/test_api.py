@@ -12,11 +12,11 @@ client = TestClient(app)
 
 class TestHealthEndpoint:
     def test_health_returns_200(self):
-        response = client.get("/health")
+        response = client.get("/health", headers={"x-api-key": "changeme"})
         assert response.status_code == 200
 
     def test_health_has_status(self):
-        response = client.get("/health")
+        response = client.get("/health", headers={"x-api-key": "changeme"})
         data = response.json()
         assert data["status"] == "ok"
         assert "model_loaded" in data

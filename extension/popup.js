@@ -33,23 +33,29 @@
   const sbStatus           = document.getElementById("sbStatus");
   const recommendationText = document.getElementById("recommendationText");
 
+  // Active Tab Info
+  var activeTabUrl         = null;
+  var activeTabId          = null;
+  var pollInterval         = null;
+  var popupPrediction      = "legitimate";
+
   // ─── Status Config ─────────────────────────────────
 
   const STATUS_CONFIG = {
     safe: {
-      icon: "\u2713",
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
       label: "SAFE",
       badgeText: "SAFE",
       cssClass: "status-safe",
     },
     suspicious: {
-      icon: "!",
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
       label: "SUSPICIOUS",
       badgeText: "WARN",
       cssClass: "status-suspicious",
     },
     dangerous: {
-      icon: "\u2716",
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
       label: "DANGEROUS",
       badgeText: "RISK",
       cssClass: "status-dangerous",
@@ -93,7 +99,7 @@
       headerBadge.textContent = config.badgeText;
 
       // Status section
-      statusIcon.textContent = config.icon;
+      statusIcon.innerHTML = config.icon;
       statusLabel.textContent = config.label;
       statusPrediction.textContent = "Prediction: " + (data.prediction || "unknown");
       confidenceBadge.textContent = (data.confidence || 0).toFixed(1) + "%";
@@ -105,6 +111,10 @@
       // Animate progress bar after a short delay
       setTimeout(function () {
         progressFill.style.width = score + "%";
+        var progressGlow = document.getElementById("progressGlow");
+        if (progressGlow) {
+          progressGlow.style.width = score + "%";
+        }
       }, 100);
 
       // URL
@@ -148,6 +158,51 @@
       // Recommendation
       recommendationText.textContent = data.recommendation || "—";
 
+      // Inspector panel updates
+      var inspectMLDecision = document.getElementById("inspectMLDecision");
+      var inspectMLConfidence = document.getElementById("inspectMLConfidence");
+      var inspectSSLIssuer = document.getElementById("inspectSSLIssuer");
+      var inspectSSLExpiry = document.getElementById("inspectSSLExpiry");
+      var inspectSBStatus = document.getElementById("inspectSBStatus");
+      var inspectSimilarity = document.getElementById("inspectSimilarity");
+
+      if (inspectMLDecision) {
+        inspectMLDecision.textContent = (data.prediction || "legitimate").toUpperCase();
+        inspectMLDecision.className = "inspect-val " + (data.prediction === "phishing" ? "danger-val" : "safe-val");
+      }
+      if (inspectMLConfidence) {
+        inspectMLConfidence.textContent = (data.confidence || 0).toFixed(1) + "%";
+        inspectMLConfidence.className = "inspect-val " + (data.prediction === "phishing" ? "danger-val" : "safe-val");
+      }
+      if (inspectSSLIssuer) {
+        inspectSSLIssuer.textContent = data.ssl_issuer || "None";
+        inspectSSLIssuer.title = data.ssl_issuer || "None";
+        inspectSSLIssuer.className = "inspect-val text-scroll " + (data.ssl_valid ? "safe-val" : "danger-val");
+      }
+      if (inspectSSLExpiry) {
+        inspectSSLExpiry.textContent = data.ssl_days_to_expiry !== undefined ? data.ssl_days_to_expiry + " days" : "0 days";
+        inspectSSLExpiry.className = "inspect-val " + (data.ssl_valid ? "safe-val" : "danger-val");
+      }
+      if (inspectSBStatus) {
+        inspectSBStatus.textContent = data.safe_browsing_flagged ? "FLAGGED" : "CLEAN";
+        inspectSBStatus.className = "inspect-val " + (data.safe_browsing_flagged ? "danger-val" : "safe-val");
+      }
+      if (inspectSimilarity) {
+        inspectSimilarity.textContent = data.similar_to ? "SUSPICIOUS" : "CLEAN";
+        inspectSimilarity.title = data.similar_to ? "Impersonates: " + data.similar_to : "No brand similarity flagged";
+        inspectSimilarity.className = "inspect-val " + (data.similar_to ? "danger-val" : "safe-val");
+      }
+
+      // Reset feedback widget state
+      var fbPhase1 = document.getElementById("fbPhase1");
+      var fbPhase2 = document.getElementById("fbPhase2");
+      var fbThanks = document.getElementById("fbThanks");
+      if (fbPhase1) fbPhase1.classList.remove("hidden");
+      if (fbPhase2) fbPhase2.classList.add("hidden");
+      if (fbThanks) fbThanks.classList.add("hidden");
+
+      popupPrediction = data.prediction || "legitimate";
+
       showState("result");
     } catch (err) {
       console.error("[PhishGuard Popup] Render error:", err);
@@ -180,11 +235,11 @@
 
   // ─── Trigger Backend Analysis ──────────────────────
 
-  function triggerAnalysis(url, tabId) {
+  function triggerAnalysis(url, tabId, forceFresh) {
     try {
       // Delegate to background.js — centralizes API URL and avoids duplicate calls
       chrome.runtime.sendMessage(
-        { type: "analyzeUrl", url: url, tabId: tabId },
+        { type: "analyzeUrl", url: url, tabId: tabId, forceFresh: !!forceFresh },
         function (response) {
           if (chrome.runtime.lastError) {
             showError("Extension error", "Could not communicate with background service");
@@ -197,10 +252,92 @@
     }
   }
 
+  // ─── Polling ───────────────────────────────────────
+
+  function startPolling(url) {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+    }
+
+    var pollCount = 0;
+    var maxPolls = 20; // 20 x 500ms = 10 seconds
+
+    pollInterval = setInterval(function () {
+      pollCount++;
+
+      chrome.storage.local.get("lastResult", function (pollData) {
+        try {
+          var pollResult = pollData && pollData.lastResult;
+
+          if (pollResult && pollResult.url === url && !pollResult.error) {
+            clearInterval(pollInterval);
+            renderResult(pollResult);
+            return;
+          }
+
+          if (pollResult && pollResult.error) {
+            clearInterval(pollInterval);
+            showError("Backend unreachable", "Make sure the PhishGuard backend is running on localhost:8000");
+            return;
+          }
+
+          if (pollCount >= maxPolls) {
+            clearInterval(pollInterval);
+            if (stateLoading.classList.contains("hidden")) return;
+            showError("Analysis timeout", "The backend took too long to respond");
+          }
+        } catch (e) {
+          clearInterval(pollInterval);
+        }
+      });
+    }, 500);
+  }
+
+  // ─── Mode Selector ─────────────────────────────────
+
+  function updateModeUI(activeMode) {
+    var modePills = document.querySelectorAll(".mode-pill");
+    modePills.forEach(function (pill) {
+      if (pill.getAttribute("data-mode") === activeMode) {
+        pill.classList.add("active");
+      } else {
+        pill.classList.remove("active");
+      }
+    });
+  }
+
+  function initModeSelector() {
+    chrome.storage.local.get("protectionMode", function (data) {
+      var currentMode = data.protectionMode || "standard";
+      updateModeUI(currentMode);
+    });
+
+    var modePills = document.querySelectorAll(".mode-pill");
+    modePills.forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        var selectedMode = pill.getAttribute("data-mode");
+        
+        // Don't do anything if clicking the already active mode
+        if (pill.classList.contains("active")) return;
+
+        chrome.storage.local.set({ protectionMode: selectedMode }, function () {
+          updateModeUI(selectedMode);
+          
+          if (activeTabUrl && activeTabId && isAnalyzableUrl(activeTabUrl)) {
+            showState("loading");
+            triggerAnalysis(activeTabUrl, activeTabId, true);
+            startPolling(activeTabUrl);
+          }
+        });
+      });
+    });
+  }
+
   // ─── Main Init ─────────────────────────────────────
 
   function init() {
     showState("loading");
+    initModeSelector();
 
     try {
       chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
@@ -211,11 +348,11 @@
             return;
           }
 
-          var currentUrl = tab.url;
-          var tabId = tab.id;
+          activeTabUrl = tab.url;
+          activeTabId = tab.id;
 
           // Check if it's an analyzable URL
-          if (!isAnalyzableUrl(currentUrl)) {
+          if (!isAnalyzableUrl(activeTabUrl)) {
             showError("No analysis available", "PhishGuard only analyzes web pages (HTTP/HTTPS)");
             return;
           }
@@ -226,48 +363,14 @@
               var result = data && data.lastResult;
 
               // If we have a matching result for this URL, render it
-              if (result && !result.error && result.url === currentUrl) {
+              if (result && !result.error && result.url === activeTabUrl) {
                 renderResult(result);
                 return;
               }
 
               // Otherwise trigger a fresh analysis and poll for result
-              triggerAnalysis(currentUrl, tabId);
-
-              // Also poll storage in case background.js delivers a result
-              var pollCount = 0;
-              var maxPolls = 20; // 20 x 500ms = 10 seconds
-
-              var pollInterval = setInterval(function () {
-                pollCount++;
-
-                chrome.storage.local.get("lastResult", function (pollData) {
-                  try {
-                    var pollResult = pollData && pollData.lastResult;
-
-                    if (pollResult && pollResult.url === currentUrl && !pollResult.error) {
-                      clearInterval(pollInterval);
-                      renderResult(pollResult);
-                      return;
-                    }
-
-                    if (pollResult && pollResult.error) {
-                      clearInterval(pollInterval);
-                      showError("Backend unreachable", "Make sure the PhishGuard backend is running on localhost:8000");
-                      return;
-                    }
-
-                    if (pollCount >= maxPolls) {
-                      clearInterval(pollInterval);
-                      // Don't show error if we already showed a result via fetch
-                      if (stateLoading.classList.contains("hidden")) return;
-                      showError("Analysis timeout", "The backend took too long to respond");
-                    }
-                  } catch (e) {
-                    clearInterval(pollInterval);
-                  }
-                });
-              }, 500);
+              triggerAnalysis(activeTabUrl, activeTabId);
+              startPolling(activeTabUrl);
             } catch (e) {
               showError("Storage error", "Could not read analysis results");
             }
@@ -292,6 +395,118 @@
     }
   } catch (e) {
     // Silently ignore
+  }
+
+  // ─── Re-Scan Button ───────────────────────────────────
+
+  try {
+    var rescanBtn = document.getElementById("rescanBtn");
+    if (rescanBtn) {
+      rescanBtn.addEventListener("click", function () {
+        if (!activeTabUrl || !activeTabId || !isAnalyzableUrl(activeTabUrl)) return;
+
+        // Clear stored result so polling doesn't pick up the old one
+        chrome.storage.local.remove("lastResult", function () {
+          showState("loading");
+          triggerAnalysis(activeTabUrl, activeTabId, true);
+          startPolling(activeTabUrl);
+        });
+      });
+    }
+  } catch (e) {
+    // Silently ignore
+  }
+
+  // ─── Technical Diagnostics Inspector Toggle ────────────
+
+  try {
+    var inspectorToggleBtn = document.getElementById("inspectorToggleBtn");
+    var inspectorContent = document.getElementById("inspectorContent");
+    if (inspectorToggleBtn && inspectorContent) {
+      inspectorToggleBtn.addEventListener("click", function () {
+        var isOpen = inspectorToggleBtn.classList.contains("open");
+        if (isOpen) {
+          inspectorToggleBtn.classList.remove("open");
+          inspectorContent.classList.add("hidden");
+        } else {
+          inspectorToggleBtn.classList.add("open");
+          inspectorContent.classList.remove("hidden");
+        }
+      });
+    }
+  } catch (e) {
+    // Silently ignore
+  }
+
+  // ─── User Feedback Reporting ───────────────────────────
+
+  function submitFeedback(url, predicted, correct, status) {
+    if (!url) return;
+    fetch("http://localhost:8000/feedback", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        url: url,
+        predicted_label: predicted,
+        correct_label: correct,
+        user_feedback: status
+      })
+    })
+    .then(function (res) {
+      return res.json();
+    })
+    .then(function (data) {
+      console.log("[PhishGuard] Feedback submitted:", data);
+    })
+    .catch(function (err) {
+      console.error("[PhishGuard] Feedback submission error:", err);
+    });
+  }
+
+  try {
+    var fbCorrectBtn = document.getElementById("fbCorrectBtn");
+    var fbWrongBtn = document.getElementById("fbWrongBtn");
+    var fbSafeBtn = document.getElementById("fbSafeBtn");
+    var fbPhishingBtn = document.getElementById("fbPhishingBtn");
+
+    var fbPhase1 = document.getElementById("fbPhase1");
+    var fbPhase2 = document.getElementById("fbPhase2");
+    var fbThanks = document.getElementById("fbThanks");
+
+    if (fbCorrectBtn && fbPhase1 && fbThanks) {
+      fbCorrectBtn.addEventListener("click", function () {
+        submitFeedback(activeTabUrl, popupPrediction, popupPrediction, "correct");
+        fbPhase1.classList.add("hidden");
+        fbThanks.classList.remove("hidden");
+      });
+    }
+
+    if (fbWrongBtn && fbPhase1 && fbPhase2) {
+      fbWrongBtn.addEventListener("click", function () {
+        fbPhase1.classList.add("hidden");
+        fbPhase2.classList.remove("hidden");
+      });
+    }
+
+    if (fbSafeBtn && fbPhase2 && fbThanks) {
+      fbSafeBtn.addEventListener("click", function () {
+        submitFeedback(activeTabUrl, popupPrediction, "legitimate", "wrong");
+        fbPhase2.classList.add("hidden");
+        fbThanks.classList.remove("hidden");
+      });
+    }
+
+    if (fbPhishingBtn && fbPhase2 && fbThanks) {
+      fbPhishingBtn.addEventListener("click", function () {
+        submitFeedback(activeTabUrl, popupPrediction, "phishing", "wrong");
+        fbPhase2.classList.add("hidden");
+        fbThanks.classList.remove("hidden");
+      });
+    }
+  } catch (e) {
+    console.error("[PhishGuard] Error binding feedback buttons:", e);
   }
 
   // Start

@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --color-bg: #F8F9FA;
+  --color-surface: #FFFFFF;
+  --color-text: #2C3E50;
+  --color-subtext: #7F8C8D;
+  --color-border: #E0E0E0;
+  --color-primary: #1A3C5E;
+}
+
+:root.dark {
+  --color-bg: #0F1923;
+  --color-surface: #1A2535;
+  --color-text: #E8EDF2;
+  --color-subtext: #8899AA;
+  --color-border: #2A3A4A;
+  --color-primary: #2E86AB;
+}
+
+@theme {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-text: var(--color-text);
+  --color-subtext: var(--color-subtext);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  margin: 0;
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  transition: background-color 300ms, color 300ms, border-color 300ms;
+}
+
+/* Custom transitions for smooth dark mode */
+.transition-all-custom {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}

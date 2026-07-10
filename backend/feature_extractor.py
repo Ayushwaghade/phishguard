@@ -219,7 +219,12 @@ def extract_features(url: str) -> dict:
 
     # --- Redirections ---
     features["nb_redirection"] = full_url.count("//") - 1 if full_url.count("//") > 1 else 0
-    features["nb_external_redirection"] = 0  # Can't detect without following redirects
+    # External redirections — detecting these requires following HTTP redirects,
+    # which would add network latency to what should be pure URL parsing.
+    # Kept as 0 (known limitation). The model was trained with this feature
+    # in its column list; removing it would break feature alignment.
+    # TODO: Consider implementing via async HEAD requests at the API layer.
+    features["nb_external_redirection"] = 0
 
     # --- Word-based features ---
     words_raw = _split_words(url)
