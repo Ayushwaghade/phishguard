@@ -182,7 +182,10 @@ def extract_features(url: str) -> dict:
     features["punycode"] = 1 if "xn--" in hostname_lower else 0
 
     # --- Port ---
-    port = parsed.port
+    try:
+        port = parsed.port
+    except (ValueError, TypeError):
+        port = None  # Out-of-range or unparseable port
     features["port"] = 1 if port and port not in STANDARD_PORTS else 0
 
     # --- TLD in path ---

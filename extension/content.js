@@ -8,6 +8,11 @@
 (function () {
   "use strict";
 
+  function escapeHtml(str) {
+    if (typeof str !== 'string') return String(str);
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
   // ─── Pre-Click Link Scanner ─────────────────────────
 
   let hoverTimeout = null;
@@ -469,12 +474,12 @@
       }
     `;
 
-    const hostname = window.location.hostname;
+    const hostname = escapeHtml(window.location.hostname);
     let reasonsText = "";
     if (result.reasons && result.reasons.length > 0) {
-      reasonsText = result.reasons.join(" • ");
+      reasonsText = escapeHtml(result.reasons.join(" • "));
     } else {
-      reasonsText = result.recommendation || "Flagged by ML detection pipeline.";
+      reasonsText = escapeHtml(result.recommendation || "Flagged by ML detection pipeline.");
     }
 
     const markup = `
@@ -486,7 +491,7 @@
           <div class="pg-modal-desc">
             You are about to submit information to:<br>
             <div class="pg-modal-url">${hostname}</div><br>
-            PhishGuard AI has classified this site as <strong style="color: #E74C3C;">${result.risk_level.toUpperCase()}</strong> (Risk Score: ${result.risk_score}/100).<br><br>
+            PhishGuard AI has classified this site as <strong style="color: #E74C3C;">${escapeHtml(result.risk_level.toUpperCase())}</strong> (Risk Score: ${escapeHtml(String(result.risk_score))}/100).<br><br>
             <span style="font-size: 12px; color: #FF8A80; font-weight: 600;">Reason: ${reasonsText}</span>
           </div>
           <div class="pg-modal-actions">

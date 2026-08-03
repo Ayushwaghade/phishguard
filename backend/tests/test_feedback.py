@@ -78,16 +78,12 @@ def test_admin_flagged_list():
 
 def test_admin_flag_domain():
     """Verify manual flagging of a domain threat."""
-    with patch("db.get_db") as mock_get_db:
-        mock_db = MagicMock()
-        mock_db.__getitem__.return_value = mock_db
-        mock_db.update_one = AsyncMock()
-        mock_get_db.return_value = mock_db
-        
-        payload = {"domain": "badsite.com", "confirmed": True}
-        response = client.post("/admin/flag", json=payload, headers={"x-api-key": "changeme"})
+    with patch("db.manually_flag_domain", AsyncMock(return_value=True)) as mock_flag:
+        payload = {"domain": "badsite.com", "risk_score": 100}
+        response = client.post("/admin/flagged", json=payload, headers={"x-api-key": "changeme"})
         assert response.status_code == 200
-        assert response.json()["success"] is True
+        assert response.json()["status"] == "flagged"
+        mock_flag.assert_called_once_with(domain="badsite.com", risk_score=100, source="admin_manual")
 
 
 def test_admin_unflag_domain():

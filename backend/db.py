@@ -5,6 +5,7 @@ Manages connection, indexes, feedback storage, spam control, and threat confirma
 
 import os
 import logging
+import asyncio
 from datetime import datetime, timedelta
 import tldextract
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -31,7 +32,21 @@ async def init_db():
         database = get_db()
         # Set up a unique index on the 'domain' field in flagged_domains
         await database["flagged_domains"].create_index("domain", unique=True)
-        logger.info("MongoDB initialized successfully with unique domain index")
+        
+        # PERF-1: Create indexes on 'scans' collection for query speedup
+        await database["scans"].create_index([("timestamp", -1)])
+        await database["scans"].create_index([("risk_level", 1), ("timestamp", -1)])
+        
+        # PERF-2: TTL index on scans (expire after 90 days)
+        await database["scans"].create_index("timestamp", expireAfterSeconds=90 * 24 * 3600)
+        
+        # PERF-1: Compound index on feedback for duplicate check
+        await database["feedback"].create_index([("url", 1), ("correct_label", 1), ("timestamp", -1)])
+        
+        # PERF-1: Index on trusted_domains domain lookups
+        await database["trusted_domains"].create_index("domain", unique=True)
+        
+        logger.info("MongoDB initialized successfully with unique indices and TTL rules")
     except Exception as e:
         logger.error("Failed to initialize MongoDB: %s", e)
 
@@ -84,36 +99,41 @@ async def add_feedback(url: str, predicted_label: str, correct_label: str, user_
 
         # If reported as phishing (user says "wrong" to safe, or labels phishing), increment threat list
         if correct_label == "phishing":
-            # Upsert domain in flagged_domains
-            flagged = await database["flagged_domains"].find_one({"domain": domain})
-            if flagged:
-                new_reports = flagged.get("times_reported", 0) + 1
-                confirmed = new_reports >= 3
+            # SEC-3: Use atomic $inc to prevent race conditions in concurrent feedback.
+            # Previous code used a read-modify-write pattern that lost increments
+            # when multiple requests arrived simultaneously.
+            from pymongo import ReturnDocument
+            CONFIRMATION_THRESHOLD = 5  # Require 5 unique reports before auto-confirming
+
+            updated = await database["flagged_domains"].find_one_and_update(
+                {"domain": domain},
+                {
+                    "$inc": {"times_reported": 1},
+                    "$set": {
+                        "last_seen": datetime.utcnow(),
+                    },
+                    "$setOnInsert": {
+                        "domain": domain,
+                        "risk_score": 100,
+                        "first_seen": datetime.utcnow(),
+                        "confirmed": False,
+                        "source": "user_feedback"
+                    }
+                },
+                upsert=True,
+                return_document=ReturnDocument.AFTER
+            )
+
+            # Check if threshold is reached and update confirmed status atomically
+            if updated and updated.get("times_reported", 0) >= CONFIRMATION_THRESHOLD and not updated.get("confirmed"):
                 await database["flagged_domains"].update_one(
                     {"domain": domain},
-                    {
-                        "$set": {
-                            "times_reported": new_reports,
-                            "confirmed": confirmed,
-                            "last_seen": datetime.utcnow(),
-                            "risk_score": 100 if confirmed else flagged.get("risk_score", 100)
-                        }
-                    }
+                    {"$set": {"confirmed": True, "risk_score": 100}}
                 )
-                logger.info("Incremented reports for %s. Times reported: %d, Confirmed: %s", domain, new_reports, confirmed)
+                logger.info("Domain %s auto-confirmed as threat (reports: %d)", domain, updated["times_reported"])
             else:
-                # First report
-                new_doc = {
-                    "domain": domain,
-                    "risk_score": 100,
-                    "times_reported": 1,
-                    "first_seen": datetime.utcnow(),
-                    "last_seen": datetime.utcnow(),
-                    "confirmed": False,
-                    "source": "user_feedback"
-                }
-                await database["flagged_domains"].insert_one(new_doc)
-                logger.info("Added domain to watch list: %s", domain)
+                logger.info("Incremented reports for %s. Times reported: %d, Confirmed: %s",
+                            domain, updated.get("times_reported", 0), updated.get("confirmed", False))
 
         return True
 
@@ -200,20 +220,31 @@ async def get_admin_stats() -> dict:
         flagged_domains = await database["flagged_domains"].count_documents({})
         
         # Generate 7-day overview (threats vs safe)
-        threats_over_time = []
+        tasks = []
+        days_info = []
         for i in range(6, -1, -1):
             day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=i)
             day_end = day_start + timedelta(days=1)
+            days_info.append(day_start)
             
-            threats_count = await database["scans"].count_documents({
+            # PERF-3: Query count tasks (run in parallel using asyncio.gather)
+            t_task = database["scans"].count_documents({
                 "risk_level": "dangerous",
                 "timestamp": {"$gte": day_start, "$lt": day_end}
             })
-            safe_count = await database["scans"].count_documents({
+            s_task = database["scans"].count_documents({
                 "risk_level": {"$ne": "dangerous"},
                 "timestamp": {"$gte": day_start, "$lt": day_end}
             })
+            tasks.append(t_task)
+            tasks.append(s_task)
             
+        results = await asyncio.gather(*tasks)
+        
+        threats_over_time = []
+        for idx, day_start in enumerate(days_info):
+            threats_count = results[idx * 2]
+            safe_count = results[idx * 2 + 1]
             date_str = day_start.strftime("%Y-%m-%d")
             threats_over_time.append({
                 "date": date_str,
@@ -252,15 +283,20 @@ async def manually_flag_domain(domain: str, risk_score: int, source: str) -> boo
         
         await database["flagged_domains"].update_one(
             {"domain": domain},
-            {"$set": {
-                "domain": domain,
-                "risk_score": risk_score,
-                "confirmed": True,
-                "source": source,
-                "times_reported": 1,
-                "first_seen": datetime.utcnow(),
-                "last_seen": datetime.utcnow()
-            }},
+            {
+                "$set": {
+                    "domain": domain,
+                    "risk_score": risk_score,
+                    "confirmed": True,
+                    "source": source,
+                    "times_reported": 1,
+                    "last_seen": datetime.utcnow()
+                },
+                "$setOnInsert": {
+                    # LOGIC-3: Keep original first_seen on upsert
+                    "first_seen": datetime.utcnow()
+                }
+            },
             upsert=True
         )
         return True

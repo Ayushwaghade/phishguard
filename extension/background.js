@@ -11,6 +11,11 @@ const MAX_HISTORY = 500;
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_CACHE_SIZE = 200;
 
+function escapeHtml(str) {
+  if (typeof str !== 'string') return String(str);
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
 // ─── Trusted Domains ─────────────────────────────────────────
 // Fallback list used when the backend is unreachable.
 // On startup, the canonical list is fetched from GET /trusted-domains
@@ -327,11 +332,11 @@ function showWarningBanner(result) {
   const title = isDangerous
     ? "PhishGuard AI: DANGEROUS SITE DETECTED"
     : "PhishGuard AI: SUSPICIOUS SITE DETECTED";
-  const message = result.recommendation || "Proceed with caution";
+  const message = escapeHtml(result.recommendation || "Proceed with caution");
 
   let reasonsText = "";
   if (result.reasons && result.reasons.length > 0) {
-    reasonsText = result.reasons.join(" \u2022 ");
+    reasonsText = escapeHtml(result.reasons.join(" \u2022 "));
   }
 
   banner.innerHTML = `
@@ -368,7 +373,7 @@ function showWarningBanner(result) {
         </div>
         <div style="background: rgba(0,0,0,0.2); border-radius: 20px; padding: 4px 14px;
           font-size: 13px; font-weight: 700; flex-shrink: 0;">
-          Risk: ${result.risk_score}/100
+          Risk: ${escapeHtml(String(result.risk_score))}/100
         </div>
         <button onclick="
           document.getElementById('phishguard-warning-banner').remove();
@@ -425,9 +430,9 @@ function showPageBlocker(result) {
         </h1>
         <p style="font-size: 14px; color: #aaa; margin-bottom: 24px; line-height: 1.6;">
           PhishGuard AI has detected this site as dangerous with a risk score of
-          <strong style="color: #E74C3C;">${result.risk_score}/100</strong>.
+          <strong style="color: #E74C3C;">${escapeHtml(String(result.risk_score))}/100</strong>.
           ${result.reasons && result.reasons.length > 0
-            ? '<br><br>' + result.reasons.join(' \u2022 ')
+            ? '<br><br>' + escapeHtml(result.reasons.join(' \u2022 '))
             : ''}
         </p>
         <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">

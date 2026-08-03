@@ -26,11 +26,20 @@ THREAT_TYPES = [
 ]
 
 
+_client = None
+
+def get_client() -> httpx.AsyncClient:
+    global _client
+    if _client is None:
+        _client = httpx.AsyncClient(timeout=5.0)
+    return _client
+
+
 async def check_safe_browsing(url: str) -> dict:
     """
     Check a URL against Google Safe Browsing API v4.
 
-    Uses async httpx to avoid blocking the event loop.
+    Uses a pooled async httpx client to avoid blocking and minimize overhead.
 
     Returns:
         {
@@ -63,13 +72,12 @@ async def check_safe_browsing(url: str) -> dict:
             },
         }
 
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                SAFE_BROWSING_URL,
-                params={"key": api_key},
-                json=payload,
-                timeout=5,
-            )
+        client = get_client()
+        response = await client.post(
+            SAFE_BROWSING_URL,
+            params={"key": api_key},
+            json=payload,
+        )
 
         if response.status_code == 200:
             data = response.json()

@@ -165,7 +165,7 @@
     html += '<span class="detail-value" style="word-break:break-all;font-family:monospace;font-size:12px;">' + escapeHtml(entry.url || "") + "</span></div>";
 
     html += '<div class="detail-item"><span class="detail-label">Prediction</span>';
-    html += '<span class="detail-value">' + (entry.prediction || "—") + "</span></div>";
+    html += '<span class="detail-value">' + escapeHtml(entry.prediction || "—") + "</span></div>";
 
     html += '<div class="detail-item"><span class="detail-label">Confidence</span>';
     html += '<span class="detail-value">' + (entry.confidence || 0) + "%</span></div>";
@@ -174,10 +174,10 @@
     html += '<span class="detail-value">' + (entry.risk_score || 0) + " / 100</span></div>";
 
     html += '<div class="detail-item"><span class="detail-label">Similar To</span>';
-    html += '<span class="detail-value">' + (entry.similar_to || "None") + "</span></div>";
+    html += '<span class="detail-value">' + escapeHtml(entry.similar_to || "None") + "</span></div>";
 
     html += '<div class="detail-item"><span class="detail-label">Safe Browsing</span>';
-    html += '<span class="detail-value">' + (entry.safe_browsing_flagged ? "FLAGGED" : "Clean") + "</span></div>";
+    html += '<span class="detail-value">' + escapeHtml(entry.safe_browsing_flagged ? "FLAGGED" : "Clean") + "</span></div>";
 
     html += '<div class="detail-item"><span class="detail-label">Scanned At</span>';
     html += '<span class="detail-value">' + formatTimestamp(entry.timestamp) + "</span></div>";
